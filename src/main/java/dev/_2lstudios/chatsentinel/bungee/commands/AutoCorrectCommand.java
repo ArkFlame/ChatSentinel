@@ -10,7 +10,11 @@ public final class AutoCorrectCommand extends Command implements TabExecutor {
     private final ChatSentinel plugin;
 
     public AutoCorrectCommand(final ChatSentinel plugin) {
-        super("autocorrect", null, "correction");
+        this(plugin, "correction");
+    }
+
+    public AutoCorrectCommand(final ChatSentinel plugin, final String... aliases) {
+        super("autoCorrect", null, aliases);
         this.plugin = plugin;
     }
 

@@ -58,9 +58,9 @@ public class ConfigUtil {
 				return;
 			}
 
-			// Only messages.yml is merged: it is the one file where new keys appear
-			// between releases. Rewriting other configs would reformat hand-edited YAML.
-			if ("messages.yml".equalsIgnoreCase(file)) {
+			// Config and message files are merged additively so newly bundled keys appear
+			// after an update without replacing values an owner has already set.
+			if (isMergeableFile(file)) {
 				applyMissingDefaults(file, configFile);
 			}
 		} catch (IOException e) {
@@ -100,6 +100,10 @@ public class ConfigUtil {
 			plugin.getLogger().warn("Unable to add new keys to {}: {}", configFile.getFileName(),
 					exception.getMessage());
 		}
+	}
+
+	private boolean isMergeableFile(final String filePath) {
+		return filePath.equalsIgnoreCase("config.yml") || filePath.equalsIgnoreCase("messages.yml");
 	}
 
 	private Map<String, Object> toMap(final ConfigurationNode node) {

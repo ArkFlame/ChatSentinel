@@ -14,6 +14,8 @@ import dev._2lstudios.chatsentinel.bungee.modules.BungeeModuleManager;
 import dev._2lstudios.chatsentinel.bungee.platform.BungeeChatPlatform;
 import dev._2lstudios.chatsentinel.bungee.text.BungeeMessageSink;
 import dev._2lstudios.chatsentinel.bungee.utils.ConfigUtil;
+import net.md_5.bungee.api.plugin.Command;
+import java.util.Map;
 import dev._2lstudios.chatsentinel.shared.alerts.AlertBus;
 import dev._2lstudios.chatsentinel.shared.alerts.AlertPayload;
 import dev._2lstudios.chatsentinel.shared.alerts.LocalAlertBus;
@@ -23,6 +25,7 @@ import dev._2lstudios.chatsentinel.shared.chat.ChatNotificationManager;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayer;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayerManager;
 import dev._2lstudios.chatsentinel.shared.commands.ChatSentinelCommandService;
+import dev._2lstudios.chatsentinel.shared.commands.CommandEnablement;
 import dev._2lstudios.chatsentinel.shared.filter.UserRegexAddService;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileError;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileReport;
@@ -73,6 +76,14 @@ public class ChatSentinel extends Plugin {
 
         final ProxyServer server = getProxy();
         moduleManager = new BungeeModuleManager(configUtil);
+        final Configuration commandConfig = configUtil.get("%datafolder%/config.yml");
+        final CommandEnablement commandEnablement = commandConfig == null ? CommandEnablement.allEnabled()
+                : new CommandEnablement(new java.util.function.BiFunction<String, Boolean, Boolean>() {
+                    @Override
+                    public Boolean apply(final String path, final Boolean defaultValue) {
+                        return commandConfig.getBoolean(path, defaultValue);
+                    }
+                });
         messageSink = new BungeeMessageSink(getLogger());
         logCompileReport(moduleManager.getLastCompileReport());
         logNoMoveChatProxyWarning();
@@ -97,17 +108,39 @@ public class ChatSentinel extends Plugin {
         }
         commandService = new ChatSentinelCommandService(moduleManager, chatPlayerManager, chatNotificationManager, chatPlatform,
                 new UserRegexAddService(new BungeeUserFilterWriter(getDataFolder())), new BungeeMutableModuleConfigStore(this, configUtil),
-                socialSpyService);
+                socialSpyService, commandEnablement);
 
         final PluginManager pluginManager = server.getPluginManager();
         pluginManager.registerListener(this, new ChatListener(this, moduleManager.getWhitelistModule(), chatPlayerManager));
         pluginManager.registerListener(this, new SocialSpyCommandListener(this, socialSpyService));
         pluginManager.registerListener(this, new PlayerDisconnectListener(generalModule, chatPlayerManager, chatNotificationManager));
         pluginManager.registerListener(this, new PostLoginListener(generalModule, chatPlayerManager, chatNotificationManager));
-        pluginManager.registerCommand(this, new ChatSentinelCommand(this));
-        pluginManager.registerCommand(this, new AutoCorrectCommand(this));
-        pluginManager.registerCommand(this, new ServerMuteCommand(this));
-        pluginManager.registerCommand(this, new SocialSpyCommand(this));
+        if (commandEnablement.isEnabled("chatsentinel")) {
+            pluginManager.registerCommand(this, new ChatSentinelCommand(this));
+        } else {
+            Command declared = null;
+            for (Map.Entry<String, Command> entry : pluginManager.getCommands()) {
+                if ("chatsentinel".equalsIgnoreCase(entry.getKey())) {
+                    declared = entry.getValue();
+                    break;
+                }
+            }
+            if (declared != null) {
+                pluginManager.unregisterCommand(declared);
+            }
+        }
+        if (commandEnablement.isEnabled("autocorrect")) {
+            pluginManager.registerCommand(this, new AutoCorrectCommand(this,
+                    commandEnablement.filterEnabled("correction").toArray(new String[0])));
+        }
+        if (commandEnablement.isEnabled("servermute")) {
+            pluginManager.registerCommand(this, new ServerMuteCommand(this,
+                    commandEnablement.filterEnabled("muteall", "muteserver").toArray(new String[0])));
+        }
+        if (commandEnablement.isEnabled("socialspy")) {
+            pluginManager.registerCommand(this, new SocialSpyCommand(this,
+                    commandEnablement.filterEnabled("sspy").toArray(new String[0])));
+        }
 
         getProxy().getScheduler().schedule(this, new Runnable() {
             @Override

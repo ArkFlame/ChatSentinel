@@ -21,6 +21,7 @@ import dev._2lstudios.chatsentinel.shared.chat.ChatNotificationManager;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayer;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayerManager;
 import dev._2lstudios.chatsentinel.shared.commands.ChatSentinelCommandService;
+import dev._2lstudios.chatsentinel.shared.commands.CommandEnablement;
 import dev._2lstudios.chatsentinel.shared.filter.UserRegexAddService;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileError;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileReport;
@@ -80,6 +81,18 @@ public class ChatSentinel {
     public void onProxyInitialize(final ProxyInitializeEvent event) {
         final ConfigUtil configUtil = new ConfigUtil(this);
         moduleManager = new VelocityModuleManager(configUtil);
+        final CommentedConfigurationNode commandConfig = configUtil.get("config.yml");
+        final CommandEnablement commandEnablement = commandConfig == null ? CommandEnablement.allEnabled()
+                : new CommandEnablement(new java.util.function.BiFunction<String, Boolean, Boolean>() {
+                    @Override
+                    public Boolean apply(final String path, final Boolean defaultValue) {
+                        CommentedConfigurationNode node = commandConfig;
+                        for (String part : path.split("\\.")) {
+                            node = node.node(part);
+                        }
+                        return node.getBoolean(defaultValue);
+                    }
+                });
         messageSink = new VelocityMessageSink();
         alertBus = createAlertBus(configUtil.get("config.yml"));
         logCompileReport(moduleManager.getLastCompileReport());
@@ -105,7 +118,7 @@ public class ChatSentinel {
         }
         commandService = new ChatSentinelCommandService(moduleManager, chatPlayerManager, chatNotificationManager, chatPlatform,
                 new UserRegexAddService(new VelocityUserFilterWriter(dataDirectory)), new VelocityMutableModuleConfigStore(this),
-                socialSpyService);
+                socialSpyService, commandEnablement);
 
         final EventManager eventManager = server.getEventManager();
         eventManager.register(this, new ChatListener(this, moduleManager.getWhitelistModule()));
@@ -114,12 +127,17 @@ public class ChatSentinel {
         eventManager.register(this, new PostLoginListener(this, generalModule, chatPlayerManager, chatNotificationManager));
 
         final CommandManager commandManager = server.getCommandManager();
-        final CommandMeta commandMeta = commandManager.metaBuilder("chatsentinel")
-                .aliases("autocorrect", "correction", "servermute", "muteall", "muteserver", "socialspy", "sspy")
-                .plugin(this)
-                .build();
-        final SimpleCommand chatSentinelCommand = new ChatSentinelCommand(this);
-        commandManager.register(commandMeta, chatSentinelCommand);
+        if (commandEnablement.isEnabled("chatsentinel")) {
+            final String[] aliases = commandEnablement.filterEnabled(
+                    "autocorrect", "correction", "servermute", "muteall", "muteserver", "socialspy", "sspy")
+                    .toArray(new String[0]);
+            final CommandMeta commandMeta = commandManager.metaBuilder("chatsentinel")
+                    .aliases(aliases)
+                    .plugin(this)
+                    .build();
+            final SimpleCommand chatSentinelCommand = new ChatSentinelCommand(this);
+            commandManager.register(commandMeta, chatSentinelCommand);
+        }
 
         server.getScheduler().buildTask(this, new Runnable() {
             @Override

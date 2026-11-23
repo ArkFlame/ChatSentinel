@@ -65,9 +65,9 @@ public class ConfigUtil {
 				return;
 			}
 
-			// Only messages.yml is merged: it is the one file where new keys appear
-			// between releases. Rewriting other configs would reformat hand-edited YAML.
-			if (isMessagesFile(file)) {
+			// Config and message files are merged additively so newly bundled keys appear
+			// after an update without replacing values an owner has already set.
+			if (isMergeableFile(file)) {
 				applyMissingDefaults(configFile, plugin.getClass().getClassLoader()
 						.getResourceAsStream(fileName(file)));
 			}
@@ -123,8 +123,9 @@ public class ConfigUtil {
 		return result;
 	}
 
-	private boolean isMessagesFile(final String filePath) {
-		return fileName(filePath).equalsIgnoreCase("messages.yml");
+	private boolean isMergeableFile(final String filePath) {
+		final String name = fileName(filePath);
+		return name.equalsIgnoreCase("config.yml") || name.equalsIgnoreCase("messages.yml");
 	}
 
 	private String fileName(final String filePath) {

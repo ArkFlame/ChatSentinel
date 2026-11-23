@@ -3,6 +3,7 @@ package dev._2lstudios.chatsentinel.shared;
 import dev._2lstudios.chatsentinel.shared.chat.ChatNotificationManager;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayerManager;
 import dev._2lstudios.chatsentinel.shared.commands.ChatSentinelCommandService;
+import dev._2lstudios.chatsentinel.shared.commands.CommandEnablement;
 import dev._2lstudios.chatsentinel.shared.config.MutableModuleConfigStore;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileStatus;
 import dev._2lstudios.chatsentinel.shared.filter.UserFilterWriter;
@@ -25,9 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class ChatSentinelCommandServiceTest {
@@ -101,6 +104,53 @@ public class ChatSentinelCommandServiceTest {
     }
 
     @Test
+    public void isCommandEnabled_reflectsConfiguredEnablement() {
+        ChatSentinelCommandService enabled = service(modules(), new FakePlatform(), new FakeConfigStore(), new FakeWriter());
+        ChatSentinelCommandService disabledService = service(modules(), new FakePlatform(), new FakeConfigStore(),
+                new FakeWriter(), disabled("socialspy", "sspy"));
+
+        assertTrue(enabled.isCommandEnabled("socialspy"));
+        assertTrue(enabled.isCommandEnabled("sspy"));
+        assertFalse(disabledService.isCommandEnabled("socialspy"));
+        assertFalse(disabledService.isCommandEnabled("sspy"));
+        assertTrue(disabledService.isCommandEnabled("servermute"));
+    }
+
+    @Test
+    public void disabledMuteCommands_doNotChangeServerMuteState() {
+        TestModuleManager modules = modules();
+        FakeConfigStore store = new FakeConfigStore();
+        CommandEnablement enablement = disabled("mutechat", "servermute", "muteall", "muteserver");
+        ChatSentinelCommandService service = service(modules, new FakePlatform(), store, new FakeWriter(), enablement);
+        FakeActor actor = new FakeActor("Admin");
+
+        service.execute(actor, new String[] { "mutechat", "on" });
+        service.execute(actor, "servermute", new String[] { "on" });
+        service.execute(actor, "muteall", new String[] { "on" });
+        service.execute(actor, "muteserver", new String[] { "on" });
+
+        assertNull(store.lastWrite);
+        assertFalse(modules.getServerMuteModule().isMuted());
+    }
+
+    @Test
+    public void disabledMuteCommands_areAbsentFromSuggestions() {
+        TestModuleManager modules = modules();
+        CommandEnablement enablement = disabled("mutechat", "servermute", "muteall", "muteserver");
+        ChatSentinelCommandService service = service(modules, new FakePlatform(), new FakeConfigStore(),
+                new FakeWriter(), enablement);
+        FakeActor actor = new FakeActor("Admin");
+
+        List<String> suggestions = service.suggest(actor, new String[0]);
+        assertFalse(suggestions.contains("mutechat"));
+        assertFalse(suggestions.contains("servermute"));
+        assertFalse(suggestions.contains("muteall"));
+        assertFalse(suggestions.contains("muteserver"));
+        assertTrue(suggestions.contains("help"));
+        assertTrue(service.suggest(actor, "servermute", new String[] { "o" }).isEmpty());
+    }
+
+    @Test
     public void help_doesNotMentionDeleteOrRecentchats() {
         TestModuleManager modules = modules();
         FakeActor actor = new FakeActor("Admin");
@@ -117,9 +167,28 @@ public class ChatSentinelCommandServiceTest {
 
     private static ChatSentinelCommandService service(TestModuleManager modules, ChatPlatform platform,
             MutableModuleConfigStore store, UserFilterWriter writer) {
+        return service(modules, platform, store, writer, CommandEnablement.allEnabled());
+    }
+
+    private static ChatSentinelCommandService service(TestModuleManager modules, ChatPlatform platform,
+            MutableModuleConfigStore store, UserFilterWriter writer, final CommandEnablement enablement) {
         final ChatPlayerManager chatPlayerManager = new ChatPlayerManager();
         return new ChatSentinelCommandService(modules, chatPlayerManager, new ChatNotificationManager(), platform,
-                new UserRegexAddService(writer), store, new SocialSpyService(modules, chatPlayerManager, platform));
+                new UserRegexAddService(writer), store,
+                new SocialSpyService(modules, chatPlayerManager, platform), enablement);
+    }
+
+    private static CommandEnablement disabled(final String... names) {
+        final Map<String, Boolean> values = new HashMap<String, Boolean>();
+        for (String name : names) {
+            values.put("commands." + name + ".enabled", Boolean.FALSE);
+        }
+        return new CommandEnablement(new BiFunction<String, Boolean, Boolean>() {
+            @Override
+            public Boolean apply(final String path, final Boolean defaultValue) {
+                return values.containsKey(path) ? values.get(path) : defaultValue;
+            }
+        });
     }
 
     private static TestModuleManager modules() {

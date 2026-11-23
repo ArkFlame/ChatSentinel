@@ -10,7 +10,11 @@ public final class ServerMuteCommand extends Command implements TabExecutor {
     private final ChatSentinel plugin;
 
     public ServerMuteCommand(final ChatSentinel plugin) {
-        super("servermute", null, "muteall", "muteserver");
+        this(plugin, "muteall", "muteserver");
+    }
+
+    public ServerMuteCommand(final ChatSentinel plugin, final String... aliases) {
+        super("serverMute", null, aliases);
         this.plugin = plugin;
     }
 

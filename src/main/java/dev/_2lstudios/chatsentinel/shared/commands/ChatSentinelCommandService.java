@@ -39,11 +39,20 @@ public final class ChatSentinelCommandService {
     private final UserRegexAddService regexAddService;
     private final MutableModuleConfigStore configStore;
     private final SocialSpyService socialSpyService;
+    private final CommandEnablement commandEnablement;
 
     public ChatSentinelCommandService(final ModuleManager moduleManager, final ChatPlayerManager chatPlayerManager,
             final ChatNotificationManager chatNotificationManager, final ChatPlatform platform,
             final UserRegexAddService regexAddService, final MutableModuleConfigStore configStore,
             final SocialSpyService socialSpyService) {
+        this(moduleManager, chatPlayerManager, chatNotificationManager, platform, regexAddService, configStore,
+                socialSpyService, CommandEnablement.allEnabled());
+    }
+
+    public ChatSentinelCommandService(final ModuleManager moduleManager, final ChatPlayerManager chatPlayerManager,
+            final ChatNotificationManager chatNotificationManager, final ChatPlatform platform,
+            final UserRegexAddService regexAddService, final MutableModuleConfigStore configStore,
+            final SocialSpyService socialSpyService, final CommandEnablement commandEnablement) {
         this.moduleManager = moduleManager;
         this.chatPlayerManager = chatPlayerManager;
         this.chatNotificationManager = chatNotificationManager;
@@ -51,10 +60,19 @@ public final class ChatSentinelCommandService {
         this.regexAddService = regexAddService;
         this.configStore = configStore;
         this.socialSpyService = socialSpyService;
+        this.commandEnablement = commandEnablement;
+    }
+
+    /** Returns whether the named plugin command is enabled in the configuration. */
+    public boolean isCommandEnabled(final String name) {
+        return commandEnablement.isEnabled(name);
     }
 
     public CommandResult execute(final CommandActor actor, final String label, final String[] args) {
         final String normalizedLabel = normalizeModuleId(label);
+        if (!commandEnablement.isEnabled(normalizedLabel)) {
+            return CommandResult.handled();
+        }
         if ("autocorrect".equals(normalizedLabel) || "correction".equals(normalizedLabel)) {
             handleAutocorrect(actor, args, actor.getLocale(), 0);
             return CommandResult.handled();
@@ -93,11 +111,14 @@ public final class ChatSentinelCommandService {
             handleModule(actor, args, lang);
         } else if ("regex".equals(subcommand)) {
             handleRegex(actor, args, lang);
-        } else if ("mutechat".equals(subcommand) || isServerMuteAlias(subcommand)) {
+        } else if (("mutechat".equals(subcommand) || isServerMuteAlias(subcommand))
+                && commandEnablement.isEnabled(subcommand)) {
             handleServerMute(actor, args, lang, 1, "/chatsentinel " + subcommand);
-        } else if ("autocorrect".equals(subcommand) || "correction".equals(subcommand)) {
+        } else if (("autocorrect".equals(subcommand) || "correction".equals(subcommand))
+                && commandEnablement.isEnabled(subcommand)) {
             handleAutocorrect(actor, args, lang, 1);
-        } else if ("socialspy".equals(subcommand) || "sspy".equals(subcommand)) {
+        } else if (("socialspy".equals(subcommand) || "sspy".equals(subcommand))
+                && commandEnablement.isEnabled(subcommand)) {
             handleSocialSpy(actor, args, lang, 1);
         } else {
             actor.sendMessage(messagesModule.getUnknownCommand(lang));
@@ -111,6 +132,9 @@ public final class ChatSentinelCommandService {
 
     public List<String> suggest(final CommandActor actor, final String label, final String[] args) {
         final String normalizedLabel = normalizeModuleId(label);
+        if (!commandEnablement.isEnabled(normalizedLabel)) {
+            return Collections.emptyList();
+        }
         if ("autocorrect".equals(normalizedLabel) || "correction".equals(normalizedLabel)) {
             return suggestModes(args, 0, ON_OFF_TOGGLE_MODES);
         }
@@ -121,18 +145,21 @@ public final class ChatSentinelCommandService {
             return suggestModes(args, 0, SOCIALSPY_ARGUMENTS);
         }
 
-        if (args.length == 2 && ("socialspy".equalsIgnoreCase(args[0]) || "sspy".equalsIgnoreCase(args[0]))) {
+        if (args.length == 2 && ("socialspy".equalsIgnoreCase(args[0]) || "sspy".equalsIgnoreCase(args[0]))
+                && commandEnablement.isEnabled(args[0])) {
             return suggestModes(args, 1, SOCIALSPY_ARGUMENTS);
         }
 
-        if (args.length == 2 && ("mutechat".equalsIgnoreCase(args[0]) || isServerMuteAlias(args[0]))) {
+        if (args.length == 2 && ("mutechat".equalsIgnoreCase(args[0]) || isServerMuteAlias(args[0]))
+                && commandEnablement.isEnabled(args[0])) {
             return suggestModes(args, 1, ON_OFF_TOGGLE_MODES);
         }
 
         final String prefix = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         final List<String> result = new ArrayList<String>();
         for (String subcommand : SUBCOMMANDS) {
-            if (subcommand.startsWith(prefix) && hasPermission(actor, permissionFor(subcommand))) {
+            if (commandEnablement.isEnabled(subcommand) && subcommand.startsWith(prefix)
+                    && hasPermission(actor, permissionFor(subcommand))) {
                 result.add(subcommand);
             }
         }
@@ -166,10 +193,30 @@ public final class ChatSentinelCommandService {
         final MessagesModule messagesModule = moduleManager.getMessagesModule();
         actor.sendMessage(messagesModule.getHelpHeader(lang));
         for (String line : messagesModule.getHelpLines(lang).split("\\n")) {
-            if (!line.trim().isEmpty()) {
+            if (!line.trim().isEmpty() && isHelpLineEnabled(line)) {
                 actor.sendMessage(line);
             }
         }
+    }
+
+    private boolean isHelpLineEnabled(final String line) {
+        final int slash = line.indexOf('/');
+        if (slash < 0) {
+            return true;
+        }
+        int end = slash + 1;
+        while (end < line.length()) {
+            final char character = line.charAt(end);
+            if (Character.isWhitespace(character) || character == '|' || character == '['
+                    || character == '&' || character == '\u00a7') {
+                break;
+            }
+            end++;
+        }
+        if (end == slash + 1) {
+            return true;
+        }
+        return commandEnablement.isEnabled(line.substring(slash + 1, end));
     }
 
     private void handleStatus(final CommandActor actor, final String lang) {

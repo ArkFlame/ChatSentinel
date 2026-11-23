@@ -1,3 +1,25 @@
+# Enable or disable individual commands. A disabled command is not registered at all
+# (no executor, no aliases, no tab completion, no help entry). All commands are enabled by default.
+commands:
+  chatsentinel:
+    enabled: true
+  mutechat:
+    enabled: true
+  autocorrect:
+    enabled: true
+  correction:
+    enabled: true
+  servermute:
+    enabled: true
+  muteall:
+    enabled: true
+  muteserver:
+    enabled: true
+  socialspy:
+    enabled: true
+  sspy:
+    enabled: true
+
 # Cleans up whitelisted expressions from the message
 # This is basically a bypass for certain patterns
 whitelist:

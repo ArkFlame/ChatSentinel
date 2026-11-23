@@ -28,6 +28,7 @@ import dev._2lstudios.chatsentinel.shared.chat.ChatNotificationManager;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayer;
 import dev._2lstudios.chatsentinel.shared.chat.ChatPlayerManager;
 import dev._2lstudios.chatsentinel.shared.commands.ChatSentinelCommandService;
+import dev._2lstudios.chatsentinel.shared.commands.CommandEnablement;
 import dev._2lstudios.chatsentinel.shared.filter.UserRegexAddService;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileError;
 import dev._2lstudios.chatsentinel.shared.filter.FilterCompileReport;
@@ -73,6 +74,14 @@ public class ChatSentinel extends JavaPlugin {
         final ConfigUtil configUtil = new ConfigUtil(this);
         final Server server = getServer();
         moduleManager = new BukkitModuleManager(configUtil);
+        final org.bukkit.configuration.Configuration commandConfig = configUtil.get("%datafolder%/config.yml");
+        final CommandEnablement commandEnablement = commandConfig == null ? CommandEnablement.allEnabled()
+                : new CommandEnablement(new java.util.function.BiFunction<String, Boolean, Boolean>() {
+                    @Override
+                    public Boolean apply(final String path, final Boolean defaultValue) {
+                        return commandConfig.getBoolean(path, defaultValue);
+                    }
+                });
         messageSink = new BukkitMessageSink(getLogger());
         logCompileReport(moduleManager.getLastCompileReport());
         final GeneralModule generalModule = moduleManager.getGeneralModule();
@@ -84,7 +93,7 @@ public class ChatSentinel extends JavaPlugin {
         chatEventProcessor = new ChatEventProcessor(moduleManager, chatPlayerManager, chatNotificationManager, chatPlatform, alertBus);
         commandService = new ChatSentinelCommandService(moduleManager, chatPlayerManager, chatNotificationManager, chatPlatform,
                 new UserRegexAddService(new BukkitUserFilterWriter(getDataFolder())), new BukkitMutableModuleConfigStore(this, configUtil),
-                socialSpyService);
+                socialSpyService, commandEnablement);
         socialSpyMenu = new SocialSpyMenu(this, socialSpyService);
         chatPlatform.refreshOnlinePlayers(chatPlayerManager, chatNotificationManager, generalModule);
 
@@ -103,6 +112,7 @@ public class ChatSentinel extends JavaPlugin {
         final ChatSentinelCommand command = new ChatSentinelCommand(this);
         getCommand("chatsentinel").setExecutor(command);
         getCommand("chatsentinel").setTabCompleter(command);
+        unregisterDisabledCommands(commandEnablement);
 
         FoliaAPI.runTaskTimerAsync(this, new java.util.function.Consumer<Object>() {
             @Override
@@ -140,6 +150,81 @@ public class ChatSentinel extends JavaPlugin {
 
     public ChatEventProcessor getChatEventProcessor() {
         return chatEventProcessor;
+    }
+
+    private void unregisterDisabledCommands(final CommandEnablement commandEnablement) {
+        try {
+            final org.bukkit.command.CommandMap map = findCommandMap();
+            if (map == null) {
+                return;
+            }
+            final java.util.Map<String, org.bukkit.command.Command> knownCommands = findKnownCommands(map);
+            if (knownCommands == null) {
+                return;
+            }
+            final boolean rootDisabled = !commandEnablement.isEnabled("chatsentinel");
+            final org.bukkit.command.Command rootCommand = knownCommands.get("chatsentinel");
+            final String namespace = getDescription().getName().trim().toLowerCase(java.util.Locale.ROOT) + ":";
+            final java.util.Set<String> namesToRemove = new java.util.HashSet<String>();
+            if (rootDisabled) {
+                namesToRemove.add("chatsentinel");
+                final org.bukkit.command.Command declared = getCommand("chatsentinel");
+                if (declared != null) {
+                    for (String alias : declared.getAliases()) {
+                        if (alias != null && !alias.trim().isEmpty()) {
+                            namesToRemove.add(alias.trim().toLowerCase(java.util.Locale.ROOT));
+                        }
+                    }
+                }
+            }
+            for (String name : CommandEnablement.KNOWN_COMMANDS) {
+                if (!commandEnablement.isEnabled(name)) {
+                    namesToRemove.add(name.toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            for (String name : namesToRemove) {
+                knownCommands.remove(name);
+                knownCommands.remove(namespace + name);
+            }
+            // The aliases all share one PluginCommand; unregistering it would drop every
+            // alias, so only do that when the base command itself is disabled.
+            if (rootDisabled && rootCommand != null) {
+                rootCommand.unregister(map);
+            }
+        } catch (Throwable throwable) {
+            getLogger().log(java.util.logging.Level.WARNING,
+                    "Unable to unregister disabled ChatSentinel commands: " + throwable.getMessage());
+        }
+    }
+
+    private org.bukkit.command.CommandMap findCommandMap() throws IllegalAccessException {
+        Class<?> serverClass = getServer().getClass();
+        while (serverClass != null) {
+            try {
+                final java.lang.reflect.Field field = serverClass.getDeclaredField("commandMap");
+                field.setAccessible(true);
+                return (org.bukkit.command.CommandMap) field.get(getServer());
+            } catch (NoSuchFieldException ignored) {
+                serverClass = serverClass.getSuperclass();
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.util.Map<String, org.bukkit.command.Command> findKnownCommands(final org.bukkit.command.CommandMap map)
+            throws IllegalAccessException {
+        Class<?> mapClass = map.getClass();
+        while (mapClass != null) {
+            try {
+                final java.lang.reflect.Field field = mapClass.getDeclaredField("knownCommands");
+                field.setAccessible(true);
+                return (java.util.Map<String, org.bukkit.command.Command>) field.get(map);
+            } catch (NoSuchFieldException ignored) {
+                mapClass = mapClass.getSuperclass();
+            }
+        }
+        return null;
     }
 
     public ChatSentinelCommandService getCommandService() {

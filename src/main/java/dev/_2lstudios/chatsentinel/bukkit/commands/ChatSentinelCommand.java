@@ -22,6 +22,10 @@ public final class ChatSentinelCommand implements CommandExecutor, TabCompleter 
         final String normalizedLabel = label == null ? "" : label.trim().toLowerCase();
         if ((normalizedLabel.equals("socialspy") || normalizedLabel.equals("sspy"))
                 && args.length == 1 && "menu".equalsIgnoreCase(args[0])) {
+            if (!plugin.getCommandService().isCommandEnabled(normalizedLabel)
+                    || !plugin.getCommandService().isCommandEnabled("socialspy")) {
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 sender.sendMessage("Only players can open the SocialSpy menu.");
                 return true;

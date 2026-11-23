@@ -10,7 +10,11 @@ public final class SocialSpyCommand extends Command implements TabExecutor {
     private final ChatSentinel plugin;
 
     public SocialSpyCommand(final ChatSentinel plugin) {
-        super("socialspy", null, "sspy");
+        this(plugin, "sspy");
+    }
+
+    public SocialSpyCommand(final ChatSentinel plugin, final String... aliases) {
+        super("socialSpy", null, aliases);
         this.plugin = plugin;
     }
 
