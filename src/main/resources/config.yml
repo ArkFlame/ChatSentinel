@@ -20,16 +20,40 @@ commands:
   sspy:
     enabled: true
 
+  # These control /chatsentinel <subcommand> features. All default to true.
+  help:
+    enabled: true
+  reload:
+    enabled: true
+  status:
+    enabled: true
+  selftest:
+    enabled: true
+  clear:
+    enabled: true
+  notify:
+    enabled: true
+  spy:
+    enabled: true
+  module:
+    enabled: true
+  regex:
+    enabled: true
+
 # Cleans up whitelisted expressions from the message
 # This is basically a bypass for certain patterns
 whitelist:
   enabled: true
 
+# Controls compile-error reporting to the console and to administrators.
 filter-compile:
+  enabled: true
   notify-admins: true
   notify-permission: "chatsentinel.admin"
 
+# Controls warning delivery; the delivery sub-switches below refine how warnings are shown.
 warnings:
+  enabled: true
   delivery:
     message: true
     action-bar: true

@@ -104,6 +104,27 @@ public class ChatSentinelCommandServiceTest {
     }
 
     @Test
+    public void disabledSubcommand_reportsUnknownCommandWithoutRunningIt() {
+        FakeActor actor = new FakeActor("Admin");
+        ChatSentinelCommandService disabled = service(modules(), new FakePlatform(), new FakeConfigStore(),
+                new FakeWriter(), disabled("reload"));
+
+        disabled.execute(actor, new String[] { "reload" });
+
+        assertEquals(java.util.Arrays.asList("unknown"), actor.messages);
+    }
+
+    @Test
+    public void enabledSubcommand_stillRuns() {
+        FakeActor actor = new FakeActor("Admin");
+        ChatSentinelCommandService enabled = service(modules(), new FakePlatform(), new FakeConfigStore(), new FakeWriter());
+
+        enabled.execute(actor, new String[] { "reload" });
+
+        assertEquals(java.util.Arrays.asList("reload"), actor.messages);
+    }
+
+    @Test
     public void isCommandEnabled_reflectsConfiguredEnablement() {
         ChatSentinelCommandService enabled = service(modules(), new FakePlatform(), new FakeConfigStore(), new FakeWriter());
         ChatSentinelCommandService disabledService = service(modules(), new FakePlatform(), new FakeConfigStore(),

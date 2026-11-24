@@ -181,7 +181,7 @@ public class ChatSentinel extends Plugin {
     }
 
     private void logCompileReport(final FilterCompileReport report) {
-        if (report == null) {
+        if (report == null || !moduleManager.isFilterCompileEnabled()) {
             return;
         }
         getLogger().info(FilterCompileStatus.formatSummary(report));

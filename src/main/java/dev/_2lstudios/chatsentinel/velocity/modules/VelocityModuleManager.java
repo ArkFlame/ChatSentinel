@@ -201,9 +201,11 @@ public class VelocityModuleManager extends ModuleManager {
 			status.done(compileReport);
 		}
 		loadFilterCompileNotification(
+				configYml.node("filter-compile", "enabled").getBoolean(true),
 				configYml.node("filter-compile", "notify-admins").getBoolean(true),
 				configYml.node("filter-compile", "notify-permission").getString("chatsentinel.admin"));
-		loadWarningDelivery(configYml.node("warnings", "delivery", "message").getBoolean(true),
+		loadWarningDelivery(configYml.node("warnings", "enabled").getBoolean(true),
+				configYml.node("warnings", "delivery", "message").getBoolean(true),
 				configYml.node("warnings", "delivery", "action-bar").getBoolean(true));
 		getSpyModule().loadData(configYml.node("spy", "enabled").getBoolean(true),
 				configYml.node("spy", "permission").getString("chatsentinel.spy"),

@@ -23,6 +23,7 @@ public abstract class ModuleManager {
 	private CorrectionModule correctionModule;
 	private SimilarityModerationModule similarityModule;
 	private FilterCompileReport lastCompileReport;
+	private boolean filterCompileEnabled = true;
 	private boolean filterCompileNotifyAdmins = true;
 	private String filterCompileNotifyPermission = "chatsentinel.admin";
 	private WarningDeliverySettings warningDeliverySettings = new WarningDeliverySettings(true, true);
@@ -126,6 +127,10 @@ public abstract class ModuleManager {
 		return lastCompileReport;
 	}
 
+	public boolean isFilterCompileEnabled() {
+		return filterCompileEnabled;
+	}
+
 	public boolean isFilterCompileNotifyAdmins() {
 		return filterCompileNotifyAdmins;
 	}
@@ -146,15 +151,16 @@ public abstract class ModuleManager {
 		this.lastCompileReport = lastCompileReport;
 	}
 
-	protected void loadFilterCompileNotification(boolean notifyAdmins, String notifyPermission) {
+	protected void loadFilterCompileNotification(boolean enabled, boolean notifyAdmins, String notifyPermission) {
+		this.filterCompileEnabled = enabled;
 		this.filterCompileNotifyAdmins = notifyAdmins;
 		this.filterCompileNotifyPermission = notifyPermission == null || notifyPermission.trim().isEmpty()
 				? "chatsentinel.admin"
 				: notifyPermission;
 	}
 
-	protected void loadWarningDelivery(boolean messageEnabled, boolean actionBarEnabled) {
-		this.warningDeliverySettings = new WarningDeliverySettings(messageEnabled, actionBarEnabled);
+	protected void loadWarningDelivery(boolean enabled, boolean messageEnabled, boolean actionBarEnabled) {
+		this.warningDeliverySettings = new WarningDeliverySettings(enabled, messageEnabled, actionBarEnabled);
 	}
 
 	protected void loadTextModeration(boolean signs, boolean anvils, boolean books, boolean packetEvents) {

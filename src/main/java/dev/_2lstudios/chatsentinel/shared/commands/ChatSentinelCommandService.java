@@ -92,6 +92,10 @@ public final class ChatSentinelCommandService {
         final String lang = actor.getLocale();
         final MessagesModule messagesModule = moduleManager.getMessagesModule();
         final String subcommand = args.length == 0 ? "help" : args[0].toLowerCase();
+        if (!commandEnablement.isEnabled(subcommand)) {
+            actor.sendMessage(messagesModule.getUnknownCommand(lang));
+            return CommandResult.handled();
+        }
 
         if ("help".equals(subcommand)) {
             handleHelp(actor, lang);
@@ -241,7 +245,9 @@ public final class ChatSentinelCommandService {
         final ChatUser user = actor.asUserOrNull();
         if (user != null) {
             user.sendMessage(messages.getSelfTestPlayer(lang));
-            user.sendWarning(messages.getSelfTestWarning(lang), moduleManager.getWarningDeliverySettings());
+            if (moduleManager.getWarningDeliverySettings().isEnabled()) {
+                user.sendWarning(messages.getSelfTestWarning(lang), moduleManager.getWarningDeliverySettings());
+            }
         }
     }
 
@@ -629,7 +635,7 @@ public final class ChatSentinelCommandService {
     }
 
     private void sendCompileErrors(final CommandActor actor, final FilterCompileReport report) {
-        if (report == null || !report.hasErrors()) {
+        if (report == null || !report.hasErrors() || !moduleManager.isFilterCompileEnabled()) {
             return;
         }
         int sent = 0;

@@ -76,9 +76,11 @@ public class BukkitModuleManager extends ModuleManager {
 			status.done(compileReport);
 		}
 		loadFilterCompileNotification(
+				configYml.getBoolean("filter-compile.enabled", true),
 				configYml.getBoolean("filter-compile.notify-admins", true),
 				configYml.getString("filter-compile.notify-permission", "chatsentinel.admin"));
-		loadWarningDelivery(configYml.getBoolean("warnings.delivery.message", true),
+		loadWarningDelivery(configYml.getBoolean("warnings.enabled", true),
+				configYml.getBoolean("warnings.delivery.message", true),
 				configYml.getBoolean("warnings.delivery.action-bar", true));
 		getSpyModule().loadData(configYml.getBoolean("spy.enabled", true),
 				configYml.getString("spy.permission", "chatsentinel.spy"),

@@ -240,7 +240,7 @@ public class ChatSentinel extends JavaPlugin {
     }
 
     private void logCompileReport(final FilterCompileReport report) {
-        if (report == null) {
+        if (report == null || !moduleManager.isFilterCompileEnabled()) {
             return;
         }
         getLogger().info(FilterCompileStatus.formatSummary(report));

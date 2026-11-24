@@ -194,7 +194,7 @@ public class ChatSentinel {
     }
 
     private void logCompileReport(final FilterCompileReport report) {
-        if (report == null) {
+        if (report == null || !moduleManager.isFilterCompileEnabled()) {
             return;
         }
         logger.info(FilterCompileStatus.formatSummary(report));

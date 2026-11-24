@@ -355,7 +355,8 @@ public final class ChatEventProcessor {
                 data.customModuleName, data.maxWarns, data.sourceFile, data.sourceModule, data.matchedText, result.getMessage());
         final String warnMessage = moduleManager.getMessagesModule().getWarnMessage(placeholders,
                 chatPlayer.getLocale(), moderationModule.getName());
-        if (!result.getAction().isTerminal() && warnMessage != null && !warnMessage.isEmpty()) {
+        if (!result.getAction().isTerminal() && warnMessage != null && !warnMessage.isEmpty()
+                && moduleManager.getWarningDeliverySettings().isEnabled()) {
             user.sendWarning(warnMessage, moduleManager.getWarningDeliverySettings());
         }
 

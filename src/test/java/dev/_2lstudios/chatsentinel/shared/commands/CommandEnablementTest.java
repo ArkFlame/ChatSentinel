@@ -46,6 +46,19 @@ public class CommandEnablementTest {
     }
 
     @Test
+    public void subcommandKeys_areRespected() {
+        Map<String, Boolean> values = new HashMap<String, Boolean>();
+        values.put("commands.reload.enabled", Boolean.FALSE);
+        values.put("commands.regex.enabled", Boolean.FALSE);
+        CommandEnablement enablement = from(values);
+
+        assertFalse(enablement.isEnabled("reload"));
+        assertFalse(enablement.isEnabled("regex"));
+        assertTrue(enablement.isEnabled("help"));
+        assertTrue(enablement.isEnabled("status"));
+    }
+
+    @Test
     public void allEnabled_returnsTrueForEveryCommand() {
         CommandEnablement enablement = CommandEnablement.allEnabled();
 
